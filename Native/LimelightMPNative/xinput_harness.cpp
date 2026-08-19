@@ -15,12 +15,20 @@
 #include <cstring>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <thread>
 
 #include <DynamicOutput/DynamicOutput.hpp>
+#include <Helpers/String.hpp>
 #include <Mod/CppUserModBase.hpp>
+#include <Unreal/AGameModeBase.hpp>
+#include <Unreal/FWorldContext.hpp>
+#include <Unreal/Hooks/Hooks.hpp>
+#include <Unreal/UGameViewportClient.hpp>
+#include <Unreal/UObject.hpp>
+#include <Unreal/World.hpp>
 #include <polyhook2/Detour/x64Detour.hpp>
 #include <protocol.hpp>
 
@@ -53,6 +61,9 @@ namespace
     std::atomic<std::uint64_t> g_virtual_poll_count{};
     std::atomic<bool> g_primary_seat_reported{};
     bool g_client_passthrough_mode{};
+    bool g_allow_authoritative_load_once{};
+    bool g_fail_open_next_load{};
+    std::optional<std::string> g_pending_authoritative_travel{};
 
     XInputGetStateFn g_original_xinput_get_state{};
     void** g_xinput_iat_slot{};
@@ -105,6 +116,193 @@ namespace
                                 .parent_path() /
             L"client-mode.txt";
         return std::filesystem::exists(marker, error) && !error;
+    }
+
+    auto is_listen_server_world(UObject* world) -> bool
+    {
+        if (!world)
+        {
+            return false;
+        }
+
+        auto** net_driver =
+            world->GetValuePtrByPropertyName<UObject*>(STR("NetDriver"));
+        if (!net_driver || !*net_driver)
+        {
+            return false;
+        }
+
+        auto** server_connection =
+            (*net_driver)->GetValuePtrByPropertyName<UObject*>(
+                STR("ServerConnection"));
+        return !server_connection || !*server_connection;
+    }
+
+    auto build_travel_url(const FURL& url) -> std::string
+    {
+        auto result = to_string(*url.Map);
+        for (int32 index = 0; index < url.Op.Num(); ++index)
+        {
+            const auto option = to_string(*url.Op[index]);
+            if (!option.empty())
+            {
+                auto normalized = option;
+                std::transform(
+                    normalized.begin(),
+                    normalized.end(),
+                    normalized.begin(),
+                    [](unsigned char character)
+                    {
+                        return static_cast<char>(std::tolower(character));
+                    });
+
+                // I am converting an already-listening world's local load
+                // into server travel. Replaying listen/Port here tears down
+                // the live socket and then tries to bind it again, which is
+                // a rather efficient way to kick the friend during loading.
+                if (normalized == "listen" ||
+                    normalized.starts_with("port="))
+                {
+                    continue;
+                }
+                result.append("?");
+                result.append(option);
+            }
+        }
+        return result;
+    }
+
+    auto redirect_listen_server_load_to_server_travel(
+        Hook::TCallbackIterationData<bool>& callback,
+        UEngine*,
+        FWorldContext& world_context,
+        FURL url,
+        UPendingNetGame*,
+        FString&) -> void
+    {
+        if (g_client_passthrough_mode)
+        {
+            return;
+        }
+
+        if (g_allow_authoritative_load_once)
+        {
+            // I let the travel I queued through untouched. Catching my own
+            // pass would be a particularly silly infinite loading screen.
+            g_allow_authoritative_load_once = false;
+            return;
+        }
+
+        if (g_fail_open_next_load)
+        {
+            // If native travel ever cannot be resolved, I step out of the
+            // game's way. A disconnected friend is bad; an immortal loading
+            // button is somehow even less helpful.
+            g_fail_open_next_load = false;
+            return;
+        }
+
+        auto* current_world = static_cast<UObject*>(
+            world_context.GetThisCurrentWorld().Get());
+        if (!is_listen_server_world(current_world))
+        {
+            return;
+        }
+
+        if (!g_pending_authoritative_travel)
+        {
+            const auto destination = build_travel_url(url);
+            if (destination.empty())
+            {
+                return;
+            }
+            g_pending_authoritative_travel = destination;
+            Output::send<LogLevel::Verbose>(
+                STR("{} travel_redirect=captured destination={}.\n"),
+                kLogPrefix,
+                ensure_str(destination));
+        }
+
+        // I catch every map load while the listen socket is still alive. The
+        // game's level-tag helper can sneak around ProcessEvent, which was a
+        // wonderfully subtle way to strand the friend in the previous map.
+        callback.PreventOriginalFunctionCall();
+        callback.TrySetReturnValue(true);
+    }
+
+    auto process_native_server_travel(
+        UWorld* world,
+        const std::string& destination) -> bool
+    {
+        if (!world)
+        {
+            return false;
+        }
+
+        auto* game_mode = world->GetAuthorityGameMode().Get();
+        if (!game_mode)
+        {
+            return false;
+        }
+
+        const auto travel_it =
+            AGameModeBase::VTableLayoutMap.find(STR("ProcessServerTravel"));
+        if (travel_it == AGameModeBase::VTableLayoutMap.end() ||
+            travel_it->second % sizeof(void*) != 0)
+        {
+            return false;
+        }
+
+        auto** vtable = *reinterpret_cast<void***>(game_mode);
+        if (!vtable)
+        {
+            return false;
+        }
+
+        using ProcessServerTravelFn =
+            void (*)(AGameModeBase*, const FString&, bool);
+        auto* entry = vtable[travel_it->second / sizeof(void*)];
+        auto process_server_travel =
+            reinterpret_cast<ProcessServerTravelFn>(entry);
+        if (!process_server_travel)
+        {
+            return false;
+        }
+
+        const FString url{ensure_str(destination)};
+        process_server_travel(game_mode, url, false);
+        return true;
+    }
+
+    auto dispatch_authoritative_travel(
+        Hook::TCallbackIterationData<void>&,
+        UGameViewportClient* viewport,
+        float) -> void
+    {
+        if (!viewport || !g_pending_authoritative_travel)
+        {
+            return;
+        }
+
+        const auto destination = std::move(*g_pending_authoritative_travel);
+        g_pending_authoritative_travel.reset();
+
+        g_allow_authoritative_load_once = true;
+        auto* world = reinterpret_cast<UWorld*>(viewport->GetWorld());
+        const bool handled =
+            process_native_server_travel(world, destination);
+        if (!handled)
+        {
+            g_allow_authoritative_load_once = false;
+            g_fail_open_next_load = true;
+        }
+
+        Output::send<LogLevel::Verbose>(
+            STR("{} travel_redirect=dispatched destination={} native={} fail_open={}.\n"),
+            kLogPrefix,
+            ensure_str(destination),
+            handled ? 1 : 0,
+            handled ? 0 : 1);
     }
 
     auto set_virtual_state(std::uint16_t buttons,
@@ -679,12 +877,14 @@ class LimelightMPNative final : public CppUserModBase
             m_relay_thread = std::jthread(relay_reader_loop);
         }
 
-        // The game's level-select screen sometimes passes a data-table lookup
-        // label here instead of a real map package. A raw OpenLevel detour cannot
-        // safely distinguish those values, so network travel remains explicit
-        // through the host Lua hotkeys until a high-level menu bridge is ready.
+        Hook::RegisterLoadMapPreCallback(
+            redirect_listen_server_load_to_server_travel,
+            {false, false, STR("LimelightMPNative"), STR("AuthoritativeTravel")});
+        Hook::RegisterGameViewportClientTickPreCallback(
+            dispatch_authoritative_travel,
+            {false, false, STR("LimelightMPNative"), STR("DispatchAuthoritativeTravel")});
         Output::send<LogLevel::Verbose>(
-            STR("{} travel_hooks disabled=1 mode=explicit-servertravel.\n"),
+            STR("{} travel_hooks enabled=1 mode=native-game-mode-servertravel.\n"),
             kLogPrefix);
 
         Output::send<LogLevel::Verbose>(
