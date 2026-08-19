@@ -22,6 +22,9 @@ mono_crash.*
 [Rr]elease/
 [Rr]eleases/
 /Release Packages/
+/Native/Build/
+/Native/vendor/
+/Relay/Build/
 x64/
 x86/
 [Ww][Ii][Nn]32/
