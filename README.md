@@ -48,3 +48,7 @@ The friend code contains a private address and a random relay secret. Codes,
 session logs, Tailscale addresses, crash dumps, and generated role files must
 never be committed. Runtime and network protocol versions are recorded
 separately so incompatible builds can fail clearly.
+
+## A real talk
+
+This is jank personified, the devs can and will do better but it was fun toying with this and maybe Ill continue I am not so sure :D
