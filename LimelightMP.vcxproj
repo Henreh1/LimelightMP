@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{2E207BC3-A15D-4D6A-8E98-A157E389CB35}</ProjectGuid>
+    <Keyword>MakeFileProj</Keyword>
+    <RootNamespace>LimelightMP</RootNamespace>
+    <ProjectName>LimelightMP Package</ProjectName>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Makefile</ConfigurationType><PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Makefile</ConfigurationType><PlatformToolset>v143</PlatformToolset>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <NMakeBuildCommandLine>powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)Build-Payload.ps1&quot; -SyncToLimelight</NMakeBuildCommandLine>
+    <NMakeReBuildCommandLine>$(NMakeBuildCommandLine)</NMakeReBuildCommandLine>
+    <NMakeCleanCommandLine>cmd.exe /d /c echo LimelightMP build outputs are ignored and intentionally preserved.</NMakeCleanCommandLine>
+    <NMakeOutput>$(ProjectDir)artifacts\payload\multiplayer-manifest.json</NMakeOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="Runtime\host.lua" />
+    <None Include="Runtime\client.lua" />
+    <None Include="Build-Payload.ps1" />
+    <None Include="Sync-LimelightPayload.ps1" />
+    <None Include="Bootstrap-Dependencies.ps1" />
+    <None Include="VERSION" />
+    <None Include="PROTOCOL_VERSION" />
+    <None Include="README.md" />
+    <None Include="Integration\Models\MultiplayerModels.cs" />
+    <None Include="Integration\Services\LimelightMpFriendCodeService.cs" />
+    <None Include="Integration\Services\LimelightMpPayloadService.cs" />
+    <None Include="Integration\Services\LimelightMpRelayService.cs" />
+    <None Include="Integration\Services\LimelightMpSessionService.cs" />
+    <None Include="Integration\Views\MultiplayerPage.xaml" />
+    <None Include="Integration\Views\MultiplayerPage.xaml.cs" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

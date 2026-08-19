@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Source Files"><UniqueIdentifier>{138DF21C-C454-49C3-9BF3-64931F4300C4}</UniqueIdentifier></Filter>
+    <Filter Include="Build"><UniqueIdentifier>{45DC9274-7B83-4EA2-8989-29082C4F387F}</UniqueIdentifier></Filter>
+    <Filter Include="Documentation"><UniqueIdentifier>{79067188-14C7-48EB-8F85-B233F80B3680}</UniqueIdentifier></Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="LimelightMPNative\xinput_harness.cpp"><Filter>Source Files</Filter></ClCompile>
+    <None Include="CMakeLists.txt"><Filter>Build</Filter></None>
+    <None Include="LimelightMPNative\CMakeLists.txt"><Filter>Build</Filter></None>
+    <None Include="Build-Native.ps1"><Filter>Build</Filter></None>
+    <None Include="README.md"><Filter>Documentation</Filter></None>
+  </ItemGroup>
+</Project>
