@@ -94,17 +94,56 @@ rather than presenting LimelightMP as finished netcode.
 | Host simulation    | Uses the game's real local couch co-op session                                                      |
 | Friend input       | Authenticated and forwarded to the host's virtual player-two slot                                   |
 | Client rendering   | Runs locally from the replicated host world; no video streaming                                     |
+| Travel presentation| Holds the game's local fade through Startup/reconnect until recovery and Chuckles' camera are stable |
 | Compatibility      | Requires matching supported game and LimelightMP versions                                           |
 | Still experimental | Level transitions, cameras, dialogue, rhythm sync, player-local menus, audio and replicated effects |
 
 If a session fails, please include a Limelight test report when opening an issue.
 Do not upload friend codes, Tailscale addresses or anything else private.
 
+## Roadmap
+
+The immediate priority remains the multiplayer foundation: reliable level and
+sublevel travel, stable client presentation and controls, predictable rhythm and
+audio, complete replicated gameplay cues, and sensible frame times across a full
+session.
+
+The next architecture milestone is an evidence-led move toward Unreal's native
+authority, ownership, possession, replication/RPC and travel lifecycles. The
+verified offline **Limelight Archive** report will first narrow the exact cooked
+GameMode, GameState, controller, pawn, camera, respawn and travel surfaces. A
+focused **Limelight Probe** campaign will then establish their real host/client
+ownership and event order, beginning with the current camera-reset and disconnect
+case.
+
+This is not a big-bang rewrite. The current workaround-heavy path remains the
+compatibility baseline and rollback route while native slices are introduced
+behind independent feature flags and measured against camera, travel, reconnect,
+dialogue, ownership and frame-time gates. Static evidence is not runtime proof;
+no replacement is called proven until Probe observes it in repeatable host/client
+sessions. See [Evidence-led networking foundation](Docs/NetworkingFoundation.md)
+for the milestone and test design.
+
+Once that foundation is dependable, **Limelight Handshake** will become the
+pre-join compatibility assistant inside Limelight's existing Host and Join flow.
+Its first version will compare protocol and payload versions, host-required mods
+and hashes, then present a plain-language **Ready**, **Warnings**, or **Blocked**
+result before the game connection is attempted. It will also provide a redacted,
+copyable report and a re-check action.
+
+The fuller design covers Stagehand content, character replacements, songs,
+arenas, dependencies and gameplay-affecting settings while keeping shared data
+privacy-safe. Handshake will not silently redistribute mod archives or copyrighted
+game content. See [Limelight Handshake](Docs/LimelightHandshake.md) for the staged
+design and boundaries.
+
 ## Repository layout
 
 - `Runtime` contains the host and client UE4SS Lua scripts.
 - `Relay` contains the authenticated UDP input relay and shared protocol.
 - `Native` contains the UE4SS native controller bridge.
+- `Docs` contains the evidence-led networking roadmap, multiplayer protocol and
+  feature designs.
 - `artifacts/payload` is the ignored generated package ready for Limelight.
 - The sibling Limelight repository stores its verified release copy in
   `Payloads/Multiplayer`.

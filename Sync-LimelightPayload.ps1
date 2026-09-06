@@ -31,7 +31,10 @@ $files = @(
     [pscustomobject]@{ Name = 'host.lua'; Entry = $manifest.hostScript },
     [pscustomobject]@{ Name = 'client.lua'; Entry = $manifest.clientScript },
     [pscustomobject]@{ Name = 'LimelightMPNative.dll'; Entry = $manifest.nativeBridge },
-    [pscustomobject]@{ Name = 'LimelightMPRelay.exe'; Entry = $manifest.relay }
+    [pscustomobject]@{ Name = 'LimelightMPRelay.exe'; Entry = $manifest.relay },
+    [pscustomobject]@{ Name = 'LimelightMPUI.pak'; Entry = $manifest.uiPak },
+    [pscustomobject]@{ Name = 'LimelightMPUI.utoc'; Entry = $manifest.uiUtoc },
+    [pscustomobject]@{ Name = 'LimelightMPUI.ucas'; Entry = $manifest.uiUcas }
 )
 
 foreach ($file in $files) {

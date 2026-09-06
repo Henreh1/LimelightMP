@@ -9,6 +9,9 @@ param(
 
     [string]$NativeBinary,
 
+    [string]$UiPayloadDirectory =
+        (Join-Path $PSScriptRoot '..\LimelightMPAssets\Payload'),
+
     [switch]$SyncToLimelight,
 
     [string]$LimelightRoot =
@@ -41,8 +44,17 @@ if ([string]::IsNullOrWhiteSpace($RelayBinary)) {
 }
 
 if ([string]::IsNullOrWhiteSpace($NativeBinary)) {
-    $NativeBinary =
-        Join-Path $componentRoot 'Native\Build\LimelightMPNative\Mods\LimelightMPNative\dlls\main.dll'
+    $embeddedNative =
+        Join-Path $LimelightRoot 'Payloads\Multiplayer\LimelightMPNative.dll'
+    if ($SkipBuild -and (Test-Path -LiteralPath $embeddedNative -PathType Leaf)) {
+        # I said skip the native build, so I reuse the byte-for-byte bridge that
+        # Limelight already trusts instead of adopting a stray workshop DLL.
+        $NativeBinary = $embeddedNative
+    }
+    else {
+        $NativeBinary =
+            Join-Path $componentRoot 'Native\Build\LimelightMPNative\Mods\LimelightMPNative\dlls\main.dll'
+    }
 }
 
 $sources = [ordered]@{
@@ -50,6 +62,9 @@ $sources = [ordered]@{
     'client.lua' = Join-Path $componentRoot 'Runtime\client.lua'
     'LimelightMPNative.dll' = $NativeBinary
     'LimelightMPRelay.exe' = $RelayBinary
+    'LimelightMPUI.pak' = Join-Path $UiPayloadDirectory 'LimelightMPUI.pak'
+    'LimelightMPUI.utoc' = Join-Path $UiPayloadDirectory 'LimelightMPUI.utoc'
+    'LimelightMPUI.ucas' = Join-Path $UiPayloadDirectory 'LimelightMPUI.ucas'
 }
 
 foreach ($source in $sources.GetEnumerator()) {
@@ -118,6 +133,9 @@ $manifest = [ordered]@{
     clientScript = New-PayloadEntry 'client.lua' 'Limelight.Payloads.Multiplayer.client.lua'
     nativeBridge = New-PayloadEntry 'LimelightMPNative.dll' 'Limelight.Payloads.Multiplayer.LimelightMPNative.dll'
     relay = New-PayloadEntry 'LimelightMPRelay.exe' 'Limelight.Payloads.Multiplayer.LimelightMPRelay.exe'
+    uiPak = New-PayloadEntry 'LimelightMPUI.pak' 'Limelight.Payloads.Multiplayer.LimelightMPUI.pak'
+    uiUtoc = New-PayloadEntry 'LimelightMPUI.utoc' 'Limelight.Payloads.Multiplayer.LimelightMPUI.utoc'
+    uiUcas = New-PayloadEntry 'LimelightMPUI.ucas' 'Limelight.Payloads.Multiplayer.LimelightMPUI.ucas'
 }
 
 $manifestPath =
